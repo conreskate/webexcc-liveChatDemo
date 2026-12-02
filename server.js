@@ -1,6 +1,34 @@
 
 const express = require("express");
-const path = require("path");
+
+// ==========================================
+// ALLOW REQUESTS FROM GITHUB PAGES
+// ==========================================
+
+app.use((req, res, next) => {
+
+    res.setHeader(
+        "Access-Control-Allow-Origin",
+        "https://conreskate.github.io"
+    );
+
+    res.setHeader(
+        "Access-Control-Allow-Methods",
+        "GET, OPTIONS"
+    );
+
+    res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type"
+    );
+
+    if (req.method === "OPTIONS") {
+        return res.sendStatus(204);
+    }
+
+    next();
+
+});
 
 const app = express();
 
@@ -299,16 +327,6 @@ app.get("/api/chat-status", async (req, res) => {
     ).json(result);
 
 });
-
-// ==========================================
-// SERVE HTML PAGE AND BACKGROUND IMAGE
-// ==========================================
-
-app.use(
-    express.static(
-        path.join(__dirname, "public")
-    )
-);
 
 // ==========================================
 // START SERVER
