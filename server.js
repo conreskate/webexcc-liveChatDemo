@@ -1,8 +1,9 @@
-
 const express = require("express");
 
+const app = express();
+
 // ==========================================
-// ALLOW REQUESTS FROM GITHUB PAGES
+// CORS CONFIGURATION
 // ==========================================
 
 app.use((req, res, next) => {
@@ -30,7 +31,45 @@ app.use((req, res, next) => {
 
 });
 
-const app = express();
+// ==========================================
+// INCOMING REQUEST LOGGING
+// ==========================================
+
+app.use((req, res, next) => {
+
+    console.log(
+        "[HTTP]",
+        req.method,
+        req.originalUrl,
+        "Origin:",
+        req.headers.origin || "None"
+    );
+
+    next();
+
+});
+
+// ==========================================
+// HEALTH CHECK ENDPOINTS
+// ==========================================
+
+app.get("/", (req, res) => {
+
+    res.json({
+        success: true,
+        message: "Webex Chat API is running."
+    });
+
+});
+
+app.get("/health", (req, res) => {
+
+    res.json({
+        status: "healthy",
+        timestamp: new Date().toISOString()
+    });
+
+});
 
 // ==========================================
 // WEBEX API SETTINGS
