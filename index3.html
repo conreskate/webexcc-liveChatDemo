@@ -1,0 +1,439 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webex Contact Center Demo</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+        }
+
+        /* Login screen */
+        #loginScreen {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f4f4f4;
+        }
+
+        #loginScreen h2 {
+            margin-bottom: 20px;
+        }
+
+        #password {
+            padding: 12px;
+            width: 220px;
+            font-size: 16px;
+            margin-bottom: 12px;
+        }
+
+        #loginScreen button {
+            padding: 12px 25px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        #error {
+            color: red;
+            margin-top: 10px;
+        }
+
+        /* Main page */
+        #mainContent {
+            display: none;
+        }
+
+        header {
+            background-color: #1d2d50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .heroImage {
+            min-height: 100vh;
+            width: 100%;
+            height: 100%;
+            background-image: url("background2.jpg");
+            background-size: cover;
+            background-position: center center;
+            background-repeat: no-repeat;
+            position: relative;
+            padding: 0;
+        }
+
+        /* Chat widget container */
+        #chatWidgetContainer {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- LOGIN SCREEN -->
+    <div id="loginScreen">
+        <h2>Webex Contact Center Demo</h2>
+
+        <input
+            type="password"
+            id="password"
+            placeholder="Enter password"
+            onkeydown="if(event.key === 'Enter') checkPassword()"
+        >
+
+        <button onclick="checkPassword()">Login</button>
+
+        <div id="error"></div>
+    </div>
+
+    <!-- MAIN PAGE -->
+    <div id="mainContent">
+
+        <header>
+            <h1>Webex Contact Center Demo</h1>
+        </header>
+
+        <div class="heroImage">
+
+            <!-- ========================================== -->
+            <!-- UPDATED: CISCO LIVECHAT WIDGET CONTAINER   -->
+            <!-- ========================================== -->
+
+            <div id="chatWidgetContainer">
+
+                <div
+                    id="divicw"
+                    data-bind="046D3270-B7C9-4E81-86B2-XXXXXXXXXXXXXXXXX"
+                    data-org=""
+                    data-guid="4e9ec5af-5fc7-4595-a0be-XXXXXXXXXXXX">
+                </div>
+
+                <!--
+                    The original inline initialization script
+                    has been removed.
+
+                    The widget will now be initialized by
+                    loadImiWidget() after successful login.
+                -->
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        // ==========================================
+        // LOGIN SETTINGS
+        // ==========================================
+
+        const PASSWORD = "Demo123!";
+
+        // ==========================================
+        // NEW: API AND CHAT WIDGET SETTINGS
+        // ==========================================
+
+        const CHAT_STATUS_URL = "/api/chat-status";
+
+        const CHECK_INTERVAL = 30000;
+        const API_TIMEOUT = 15000;
+        const MIN_CHAT_AGENTS = 1;
+
+        let loggedInChat = null;
+        let isLoggedIn = false;
+
+        let imiWidgetStarted = false;
+        let imiWidgetLoaded = false;
+
+        let chatWidgetVisible = false;
+        let visibilityTimer = null;
+
+        const chatContainer = document.getElementById(
+            "chatWidgetContainer"
+        );
+
+        // ==========================================
+        // UPDATED: LOGIN FUNCTION
+        // ==========================================
+
+        function checkPassword() {
+
+            if (isLoggedIn) {
+                return;
+            }
+
+            const entered =
+                document.getElementById("password").value;
+
+            if (entered === PASSWORD) {
+
+                isLoggedIn = true;
+
+                document.getElementById(
+                    "loginScreen"
+                ).style.display = "none";
+
+                document.getElementById(
+                    "mainContent"
+                ).style.display = "block";
+
+                document.getElementById(
+                    "error"
+                ).textContent = "";
+
+                console.log("[LOGIN] Login successful.");
+
+                // Default to visible after login.
+                // The API may subsequently hide the widget.
+                showChatWidget();
+
+                // Begin checking agent status.
+                updateChatWidgetVisibility();
+
+            } else {
+
+                document.getElementById(
+                    "error"
+                ).textContent = "Incorrect password.";
+
+            }
+        }
+
+        // ==========================================
+        // UPDATED: LOAD IMI CHAT WIDGET
+        // ==========================================
+
+        function loadImiWidget() {
+
+            // Never initialize before login.
+            if (!isLoggedIn) {
+                return;
+            }
+
+            // Prevent duplicate initialization.
+            if (imiWidgetStarted) {
+                return;
+            }
+
+            imiWidgetStarted = true;
+
+            const widgetDiv =
+                document.getElementById("divicw");
+
+            const script =
+                document.createElement("script");
+
+            // Use the URL from the original Cisco snippet.
+            script.src =
+                "https://chat-widget.produs1.ciscoccservice.com/js/imichatinit.js?t=" +
+                new Date().toISOString();
+
+            script.onload = function () {
+
+                imiWidgetLoaded = true;
+
+                console.log(
+                    "[CHAT] IMI initialization script loaded."
+                );
+
+            };
+
+            script.onerror = function () {
+
+                console.error(
+                    "[CHAT] Unable to load IMI widget."
+                );
+
+                imiWidgetStarted = false;
+                imiWidgetLoaded = false;
+
+                // Allow another attempt during the next check.
+                script.remove();
+
+            };
+
+            widgetDiv.parentNode.insertBefore(
+                script,
+                widgetDiv.nextSibling
+            );
+        }
+
+        // ==========================================
+        // NEW: SHOW CHAT WIDGET
+        // ==========================================
+
+        function showChatWidget() {
+
+            // Never show the widget before login.
+            if (!isLoggedIn) {
+                return;
+            }
+
+            chatContainer.style.display = "block";
+
+            if (!chatWidgetVisible) {
+
+                console.log(
+                    "[CHAT] Widget visibility: VISIBLE"
+                );
+
+            }
+
+            chatWidgetVisible = true;
+
+            // Initialize only if not already started.
+            loadImiWidget();
+        }
+
+        // ==========================================
+        // NEW: HIDE CHAT WIDGET
+        // ==========================================
+
+        function hideChatWidget() {
+
+            chatContainer.style.display = "none";
+
+            if (chatWidgetVisible) {
+
+                console.log(
+                    "[CHAT] Widget visibility: HIDDEN"
+                );
+
+            }
+
+            chatWidgetVisible = false;
+
+            // Do not remove or reload the widget.
+        }
+
+        // ==========================================
+        // NEW: CHECK CHAT AGENT STATUS
+        // ==========================================
+
+        async function updateChatWidgetVisibility() {
+
+            // Never query the API before login.
+            if (!isLoggedIn) {
+                return;
+            }
+
+            // Prevent duplicate scheduled checks.
+            clearTimeout(visibilityTimer);
+
+            try {
+
+                console.log(
+                    "[API] Checking logged-in chat agents..."
+                );
+
+                const response = await fetch(
+                    CHAT_STATUS_URL,
+                    {
+                        method: "GET",
+                        cache: "no-store",
+                        signal: AbortSignal.timeout(API_TIMEOUT)
+                    }
+                );
+
+                // Treat unsuccessful HTTP responses as failures.
+                if (!response.ok) {
+
+                    throw new Error(
+                        "HTTP " + response.status
+                    );
+
+                }
+
+                const data = await response.json();
+
+                // Validate the returned agent count.
+                if (
+                    typeof data.loggedInChat !== "number" ||
+                    !Number.isInteger(data.loggedInChat) ||
+                    data.loggedInChat < 0
+                ) {
+
+                    throw new Error(
+                        "Invalid loggedInChat value."
+                    );
+
+                }
+
+                loggedInChat = data.loggedInChat;
+
+                console.log(
+                    "[API] Logged-in chat agents:",
+                    loggedInChat
+                );
+
+                // ======================================
+                // AGENT-BASED VISIBILITY DECISION
+                // ======================================
+
+                if (loggedInChat >= MIN_CHAT_AGENTS) {
+
+                    console.log(
+                        "[CHAT] Agents logged in - showing widget."
+                    );
+
+                    showChatWidget();
+
+                } else {
+
+                    console.log(
+                        "[CHAT] No agents logged in - hiding widget."
+                    );
+
+                    hideChatWidget();
+
+                }
+
+            } catch (error) {
+
+                // ======================================
+                // FAIL-OPEN BEHAVIOR
+                // ======================================
+
+                loggedInChat = null;
+
+                console.warn(
+                    "[API] Agent status check failed:",
+                    error.message
+                );
+
+                console.warn(
+                    "[CHAT] Fail-open - showing widget."
+                );
+
+                showChatWidget();
+
+            } finally {
+
+                // ======================================
+                // SCHEDULE NEXT CHECK
+                // ======================================
+
+                if (isLoggedIn) {
+
+                    visibilityTimer = setTimeout(
+                        updateChatWidgetVisibility,
+                        CHECK_INTERVAL
+                    );
+
+                }
+            }
+        }
+
+    </script>
+
+</body>
+</html>
