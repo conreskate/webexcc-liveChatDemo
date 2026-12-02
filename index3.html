@@ -320,117 +320,99 @@
 
         async function updateChatWidgetVisibility() {
 
-            // Never query the API before login.
-            if (!isLoggedIn) {
-                return;
-            }
+    if (!isLoggedIn) {
+        return;
+    }
 
-            // Prevent duplicate scheduled checks.
-            clearTimeout(visibilityTimer);
+    clearTimeout(visibilityTimer);
 
-            try {
+    try {
 
-                console.log(
-                    "[API] Checking logged-in chat agents..."
-                );
+        const response = await fetch(CHAT_STATUS_URL, {
+            method: "GET",
+            cache: "no-store",
+            signal: AbortSignal.timeout(API_TIMEOUT)
+        });
 
-                const response = await fetch(
-                    CHAT_STATUS_URL,
-                    {
-                        method: "GET",
-                        cache: "no-store",
-                        signal: AbortSignal.timeout(API_TIMEOUT)
-                    }
-                );
-
-                // Treat unsuccessful HTTP responses as failures.
-                if (!response.ok) {
-
-                    throw new Error(
-                        "HTTP " + response.status
-                    );
-
-                }
-
-                const data = await response.json();
-
-                // Validate the returned agent count.
-                if (
-                    typeof data.loggedInChat !== "number" ||
-                    !Number.isInteger(data.loggedInChat) ||
-                    data.loggedInChat < 0
-                ) {
-
-                    throw new Error(
-                        "Invalid loggedInChat value."
-                    );
-
-                }
-
-                loggedInChat = data.loggedInChat;
-
-                console.log(
-                    "[API] Logged-in chat agents:",
-                    loggedInChat
-                );
-
-                // ======================================
-                // AGENT-BASED VISIBILITY DECISION
-                // ======================================
-
-                if (loggedInChat >= MIN_CHAT_AGENTS) {
-
-                    console.log(
-                        "[CHAT] Agents logged in - showing widget."
-                    );
-
-                    showChatWidget();
-
-                } else {
-
-                    console.log(
-                        "[CHAT] No agents logged in - hiding widget."
-                    );
-
-                    hideChatWidget();
-
-                }
-
-            } catch (error) {
-
-                // ======================================
-                // FAIL-OPEN BEHAVIOR
-                // ======================================
-
-                loggedInChat = null;
-
-                console.warn(
-                    "[API] Agent status check failed:",
-                    error.message
-                );
-
-                console.warn(
-                    "[CHAT] Fail-open - showing widget."
-                );
-
-                showChatWidget();
-
-            } finally {
-
-                // ======================================
-                // SCHEDULE NEXT CHECK
-                // ======================================
-
-                if (isLoggedIn) {
-
-                    visibilityTimer = setTimeout(
-                        updateChatWidgetVisibility,
-                        CHECK_INTERVAL
-                    );
-
-                }
-            }
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
         }
+
+        const data = await response.json();
+
+        // Log the full API response
+        console.log("[CHAT STATUS] API response:", data);
+
+        const rawAgentCount = data.loggedInChat;
+
+        // Validate API response
+        if (
+            data.success !== true ||
+            rawAgentCount === null ||
+            rawAgentCount === undefined ||
+            (
+                typeof rawAgentCount !== "number" &&
+                typeof rawAgentCount !== "string"
+            ) ||
+            String(rawAgentCount).trim() === "" ||
+            !Number.isInteger(Number(rawAgentCount)) ||
+            Number(rawAgentCount) < 0
+        ) {
+            throw new Error("Invalid loggedInChat value.");
+        }
+
+        // Convert agent count to a number
+        loggedInChat = Number(rawAgentCount);
+
+        console.log(
+            "[CHAT STATUS] Logged-in chat agents:",
+            loggedInChat
+        );
+
+        // Determine widget visibility
+        if (loggedInChat >= MIN_CHAT_AGENTS) {
+
+            console.log("[CHAT STATUS] Showing chat widget.");
+            showChatWidget();
+
+        } else {
+
+            console.log("[CHAT STATUS] Hiding chat widget.");
+            hideChatWidget();
+
+        }
+
+    } catch (error) {
+
+        // FAIL OPEN: Show widget if API check fails
+        loggedInChat = null;
+
+        console.warn(
+            "[CHAT STATUS] Agent status check failed:",
+            error.message
+        );
+
+        console.log(
+            "[CHAT STATUS] Fail-open: Showing chat widget."
+        );
+
+        showChatWidget();
+
+    } finally {
+
+        // Schedule the next status check
+        if (isLoggedIn) {
+
+            visibilityTimer = setTimeout(
+                updateChatWidgetVisibility,
+                CHECK_INTERVAL
+            );
+
+        }
+
+    }
+
+}
 
     </script>
 
