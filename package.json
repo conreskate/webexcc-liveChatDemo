@@ -1,0 +1,16 @@
+{
+    "name": "webex-chat-api",
+    "version": "1.0.0",
+    "description": "Webex Contact Center Chat Agent Status API",
+    "private": true,
+    "main": "server.js",
+    "scripts": {
+        "start": "node server.js"
+    },
+    "engines": {
+        "node": "22.x"
+    },
+    "dependencies": {
+        "express": "^5.1.0"
+    }
+}
